@@ -13,22 +13,31 @@ module growing_pulse (
     output logic pulse
 );
 
-logic[31:0] counter ;
-logic[31:0] latch0  ;
-logic[31:0] latch1  ;
-logic       strt_pntr ; 
+logic[31:0] counter      ;
+logic[31:0] counter_incr ;
+logic[31:0] latch0       ;
+logic[31:0] latch1       ;
+logic       strt_pntr    ; 
+logic       match0       ; 
+logic       match1       ; 
+logic strt_pntr_trig     ; 
+
+assign counter_incr = counter + 1'b1;
+assign match0       = (counter == latch0)? 1 : 0;
+assign match1       = (counter == latch1)? 1 : 0;
+assign strt_pntr_trig = (strt_pntr == 1)? 1: 0 ;  
 
 always_ff @(posedge clk) 
     begin : typical_cntr
         if(!resetn) begin  
             counter <= '{default : 0};  
             strt_pntr <= 1'b0;
-        end else if((counter == latch0) | (counter == latch1)) begin 
-            counter <= '{default : 0}; 
+        end else  begin 
             strt_pntr <= 1'b1;
-        end else begin 
-            counter <= counter + 1'b1;
-            strt_pntr <= 1'b1;
+            if (match0 | match1)
+                counter <= '{default : 0}; 
+            else 
+                counter <= counter_incr;  
         end 
     end : typical_cntr
 
@@ -38,11 +47,11 @@ always_ff @(posedge clk)
             latch0  <= 32'd0;
             latch1  <= 32'd0;
             pulse   <=  1'b0; 
-        end else if(counter == latch0 && strt_pntr == 1'b1) begin
-            latch0  <= counter+1'b1;
+        end else if(match0 && strt_pntr_trig) begin
+            latch0  <= counter_incr;  
             pulse   <= !(pulse);
-        end else if(counter == latch1 && strt_pntr == 1'b1) begin 
-            latch1  <= counter+1'b1;
+        end else if(match1 && strt_pntr_trig) begin 
+            latch1  <= counter_incr; 
             pulse   <= !(pulse); 
         end 
     end : latch_cntr_value_pulse_assignment    
